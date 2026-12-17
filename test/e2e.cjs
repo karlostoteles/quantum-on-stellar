@@ -29,6 +29,10 @@ const AFTER_VOTE = new Date('2026-11-24T09:00:00Z');
 const content = JSON.parse(fs.readFileSync(path.join(__dirname, '../content.json'), 'utf8'));
 const CHECKED = new Date(content.checked + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const says = (text) => new RegExp(text + CHECKED, 'i');
+// What the mainnet line says before the network answers: the day of the vote, or, once content.json
+// records that mainnet switched (plan.upgrade.mainnetOn), the protocol it runs.
+const ON = Boolean(content.plan.upgrade.mainnetOn);
+const BUILT = ON ? /on, protocol 30/i : /vote on 23 nov/i;
 
 let failures = 0;
 function check(name, condition, detail) {
@@ -61,11 +65,12 @@ const settled = (page) => page.waitForFunction(() => document.getElementById('li
 
 // Each state: what the networks answer, the day it is, and what the display must then say.
 const STATES = [
-  {
+  // a page built before the switch, read before the vote (a page built after it is never read then)
+  ...(ON ? [] : [{
     name: 'before-the-vote',
     testnet: testnetSays(30), mainnet: mainnetSays(29), now: BEFORE_VOTE,
     expect: { testnet: ['led on', /on, protocol 30/i], mainnet: ['led due', /vote on 23 nov/i], live: ['led on', /read from the network at \d\d:\d\d utc/i], dock: /ledger 5780000/i },
-  },
+  }]),
   {
     name: 'activated',
     testnet: testnetSays(30), mainnet: mainnetSays(30), now: AFTER_VOTE,
@@ -78,13 +83,13 @@ const STATES = [
   },
   {
     name: 'mainnet-not-reached',
-    testnet: testnetSays(30), mainnet: down, now: BEFORE_VOTE,
-    expect: { testnet: ['led on', /on, protocol 30/i], mainnet: ['led', /vote on 23 nov/i], live: ['led due', says('mainnet not reached: its status is as of ')], dock: /ledger 5780000/i },
+    testnet: testnetSays(30), mainnet: down, now: ON ? AFTER_VOTE : BEFORE_VOTE,
+    expect: { testnet: ['led on', /on, protocol 30/i], mainnet: ['led', BUILT], live: ['led due', says('mainnet not reached: its status is as of ')], dock: /ledger 5780000/i },
   },
   {
     name: 'offline',
-    testnet: down, mainnet: down, now: BEFORE_VOTE,
-    expect: { testnet: ['led', /on, protocol 30/i], mainnet: ['led', /vote on 23 nov/i], live: ['led', says('network not reached: statuses as of ')], dock: /ready/i },
+    testnet: down, mainnet: down, now: ON ? AFTER_VOTE : BEFORE_VOTE,
+    expect: { testnet: ['led', /on, protocol 30/i], mainnet: ['led', BUILT], live: ['led', says('network not reached: statuses as of ')], dock: /ready/i },
   },
 ];
 
@@ -126,7 +131,7 @@ async function run() {
       const page = await context.newPage();
       await page.goto(site.url);
       check('the plan is there', /ml-dsa in contracts/i.test(await text(page, '#board')));
-      check('with the statuses it was built with', /vote on 23 nov/i.test(await text(page, '#stat-mainnet')) && says('statuses as of ').test(await text(page, '#live-text')));
+      check('with the statuses it was built with', BUILT.test(await text(page, '#stat-mainnet')) && says('statuses as of ').test(await text(page, '#live-text')));
       check('and the lists', (await page.locator('.q').count()) === 3 && (await page.locator('.work').count()) >= 5 && (await page.locator('.answers details').count()) >= 4);
       check('in four bands, with the pictures drawn finished', (await page.locator('section.band').count()) === 4 && (await page.locator('#journey .stamp').isVisible()) && (await page.locator('#journey .chip').isVisible()) && !(await page.locator('#journey .again').isVisible()));
       check('the long text is folded', (await page.locator('details[open]').count()) === 0 && !(await page.locator('.source-group').first().isVisible()));

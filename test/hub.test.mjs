@@ -29,6 +29,12 @@ test('the display: three stages that fit a phone, one of them read from the netw
   }
   assert.ok(Number.isInteger(upgrade.protocol));
   assert.ok(!Number.isNaN(Date.parse(upgrade.mainnetVote)));
+  // once mainnet has switched, the page is built saying so; before, it gives the day of the vote
+  const mainnet = page.match(/id="stat-mainnet">.*?<span class="v">([^<]*)</s)[1];
+  if (upgrade.mainnetOn) {
+    assert.ok(Date.parse(upgrade.mainnetOn) >= Date.parse(upgrade.mainnetVote.slice(0, 10)));
+    assert.equal(mainnet, 'on, protocol ' + upgrade.protocol);
+  } else assert.equal(mainnet, 'vote on ' + dayOf(upgrade.mainnetVote));
 });
 
 test('what has been measured fits a line of a phone', () => {

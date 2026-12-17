@@ -38,7 +38,7 @@ function board(content) {
     .map((stage, i) => {
       const state = stage.live
         ? `<p class="stat ${lit()}" id="stat-testnet"><span class="led"></span><span class="k">Testnet</span><span class="v">on, protocol ${plan.upgrade.protocol}</span></p>
-            <p class="stat ${lit()}" id="stat-mainnet"><span class="led"></span><span class="k">Mainnet</span><span class="v">vote on ${esc(dayOf(plan.upgrade.mainnetVote))}</span></p>`
+            <p class="stat ${lit()}" id="stat-mainnet"><span class="led"></span><span class="k">Mainnet</span><span class="v">${plan.upgrade.mainnetOn ? 'on, protocol ' + plan.upgrade.protocol : 'vote on ' + esc(dayOf(plan.upgrade.mainnetVote))}</span></p>`
         : `<p class="stat ${lit()}"><span class="led"></span><span class="k">${esc(stage.status)}</span></p>`;
       return `
         <li class="stage${stage.live ? ' now' : ''}">

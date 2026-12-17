@@ -24,6 +24,7 @@
       "protocol": 30,
       "name": "Bell",
       "mainnetVote": "2026-11-23T17:00:00Z",
+      "mainnetOn": "2026-11-23",
       "url": "https://stellar.org/blog/developers/introducing-bell-protocol-30-on-stellar"
     },
     "stages": [

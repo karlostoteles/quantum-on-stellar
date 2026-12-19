@@ -5,7 +5,7 @@
   "metaDescription": "Where Stellar's move to quantum-safe cryptography stands and what has been built: ML-DSA signatures, hash-based ZK proofs and privacy, account recovery. Community page.",
   "independence": "Community page, not run by SDF.",
   "runBy": "Carlos de la Figuera",
-  "checked": "2026-12-17",
+  "checked": "2026-12-19",
   "headlines": {
     "open": "{n} things the plan leaves for later",
     "work": "{n} works listed, and room for yours",
@@ -54,9 +54,10 @@
       "title": "Dormant accounts",
       "short": "Accounts nobody is watching would be frozen. Can their owners still prove they are theirs?",
       "text": "Every address shows its public key, so accounts nobody is watching are exposed too, and would be frozen once Ed25519 is retired. Can an owner still prove the account is theirs from the seed, or do the funds stay locked?",
-      "sdf": "Plans a community design discussion. It would be ready by Q2 2027 to offer recovery to accounts that miss the move, and names one option: a zero-knowledge proof of owning the secret key.",
+      "sdf": "Opened the design discussion on 17 Dec 2026, with two options: a zero-knowledge proof of knowing the seed, or a commitment followed by a reveal of the seed. It would be ready by Q2 2027 to offer recovery to accounts that miss the move.",
       "tried": [
-        "recovery"
+        "recovery",
+        "recovery-proof"
       ]
     },
     {
@@ -105,7 +106,7 @@
     },
     "text": [
       "A quantum computer weakens hash functions but does not break them. We are measuring how far Stellar can go on hashes alone: STARK proofs checked by a contract, with no pairing curves and no trusted setup.",
-      "The latest step is the check at the centre of a privacy pool: a proof that a secret is one of a million leaves of a tree, with a one-time tag so it cannot be used twice. It is generated in a browser and verified on testnet. It is not audited, and not at post-quantum strength with these settings; larger proofs alone would not get it there."
+      "The step you can run on this page is the check at the centre of a privacy pool: a proof that a secret is one of a million leaves of a tree, with a one-time tag so it cannot be used twice. It is generated in a browser and verified on testnet. It is not audited, and not at post-quantum strength with these settings; larger proofs alone would not get it there."
     ],
     "figures": [
       [
@@ -233,6 +234,23 @@
       "byUrl": ""
     },
     {
+      "id": "recovery-proof",
+      "title": "Recovery in one transaction",
+      "by": "Carlos de la Figuera",
+      "area": "Dormant accounts",
+      "status": "On testnet",
+      "live": true,
+      "text": "A STARK proof that the owner knows the seed behind a dormant key, without showing the seed, and a contract that then records a new key for it: one transaction and no delay.",
+      "caveat": "Test seeds only, not audited, and the hiding of the seed is unreviewed. The proof publishes the key's scalar, so it is only for after Ed25519 is retired. Recovering a real account would have to be a rule of the protocol.",
+      "links": [
+        {
+          "text": "See how it works and what it costs",
+          "href": "https://claude.ai/artifact/P8axyK8yQZT4QKuMdomCo6"
+        }
+      ],
+      "byUrl": ""
+    },
+    {
       "id": "stellar-pq",
       "title": "stellar-pq",
       "by": "Soundness Labs",
@@ -314,6 +332,16 @@
           "text": "Signature formats ahead of post-quantum signers",
           "href": "https://github.com/orgs/stellar/discussions/2057",
           "note": "Design discussion on how signatures match signers once accounts take post-quantum keys. 3 Nov 2026"
+        },
+        {
+          "text": "Recovering unmigrated accounts by proof of seed",
+          "href": "https://github.com/orgs/stellar/discussions/2088",
+          "note": "Design discussion: a zero-knowledge proof of knowing the seed installs a post-quantum signer. 17 Dec 2026"
+        },
+        {
+          "text": "Recovering unmigrated accounts by commit and reveal",
+          "href": "https://github.com/orgs/stellar/discussions/2089",
+          "note": "Design discussion: the same recovery with a commitment, a delay and a reveal of the seed. 17 Dec 2026"
         },
         {
           "text": "FIPS 204: ML-DSA",

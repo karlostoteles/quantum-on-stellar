@@ -5,7 +5,7 @@
   "metaDescription": "Where Stellar's move to quantum-safe cryptography stands and what has been built: ML-DSA signatures, hash-based ZK proofs and privacy, account recovery. Community page.",
   "independence": "Community page, not run by SDF.",
   "runBy": "Carlos de la Figuera",
-  "checked": "2026-12-19",
+  "checked": "2026-12-22",
   "headlines": {
     "open": "{n} things the plan leaves for later",
     "work": "{n} works listed, and room for yours",
@@ -76,14 +76,14 @@
       "title": "Validator signatures",
       "short": "Consensus is signed with Ed25519 too: hundreds of validators to move together.",
       "text": "Consensus messages are signed with Ed25519 too. The plan handles them apart from accounts, with an upgrade to the consensus protocol: hundreds of validators to coordinate, not tens of millions of accounts.",
-      "sdf": "No date or design in the plan yet.",
+      "sdf": "No date yet. Opened a design discussion on 16 Dec 2026: each validator would bind an ML-DSA key to its node ID while Ed25519 can still be trusted, and consensus messages would be signed with ML-DSA, most likely alongside Ed25519. It says this would more likely serve only as an emergency switch, left off unless needed.",
       "tried": []
     }
   ],
   "line": {
     "title": "Hashes only",
     "note": "The line of work behind this page, and where it stands.",
-    "asOf": "2026-12-15",
+    "asOf": "2026-12-22",
     "headline": "Your device makes the proof. Stellar checks it.",
     "standfirst": "STARK proofs checked by a contract with nothing but hashes: no pairing curves, no trusted setup.",
     "caveat": "A research prototype: not audited, the hiding of the secret is unreviewed, and at these settings it is not yet at post-quantum strength.",
@@ -251,6 +251,48 @@
       "byUrl": ""
     },
     {
+      "id": "crossmint",
+      "title": "Crossmint smart account",
+      "by": "Crossmint",
+      "byUrl": "https://www.crossmint.com",
+      "area": "Accounts",
+      "status": "On mainnet",
+      "live": true,
+      "text": "Smart accounts that take ML-DSA-65 or ML-DSA-87 signers, alone or in a multisig; an existing account can upgrade in place and keep its address. In December 2026 MoneyGram sent 1 MGUSD on mainnet from one, authorized by an ML-DSA-87 signer.",
+      "caveat": "Smart accounts only (C… addresses): classic G… accounts wait for stage 2.",
+      "links": [
+        {
+          "text": "Code on GitHub",
+          "href": "https://github.com/crossmint/stellar-smart-account"
+        },
+        {
+          "text": "Read the announcement",
+          "href": "https://www.crossmint.com/announcement/post-quantum-signers-stellar-moneygram"
+        }
+      ]
+    },
+    {
+      "id": "nido",
+      "title": "Nido",
+      "by": "The Aha Company",
+      "byUrl": "https://theaha.co",
+      "area": "Accounts",
+      "status": "On testnet",
+      "live": true,
+      "text": "A passkey wallet whose new accounts need two signatures for every transaction: the passkey's and one from an ML-DSA-65 key derived from it. One prompt, no seed phrase.",
+      "caveat": "Open on testnet and by invitation on mainnet so far, with no completed external audit yet; where a passkey cannot derive the ML-DSA key, the account signs with the passkey alone.",
+      "links": [
+        {
+          "text": "Try it on testnet",
+          "href": "https://test.nido.fyi"
+        },
+        {
+          "text": "Code on GitHub",
+          "href": "https://github.com/nidohq/nido"
+        }
+      ]
+    },
+    {
       "id": "stellar-pq",
       "title": "stellar-pq",
       "by": "Soundness Labs",
@@ -279,6 +321,11 @@
       "group": "From SDF",
       "items": [
         {
+          "text": "Quantum readiness on Stellar",
+          "href": "https://stellar.org/quantum-readiness",
+          "note": "SDF's own page for the plan: where each stage stands, an FAQ, and the wallets and partners that already support post-quantum signatures"
+        },
+        {
           "text": "Introducing the Quantum Preparedness Plan",
           "href": "https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan",
           "note": "The plan itself. 9 Jun 2026"
@@ -302,6 +349,11 @@
           "text": "Soroban Rust SDK v30",
           "href": "https://stellar.org/blog/developers/soroban-rust-sdk-v30",
           "note": "The SDK release that lets a contract verify ML-DSA. 23 Nov 2026"
+        },
+        {
+          "text": "Post-Quantum Projects on Stellar",
+          "href": "https://developers.stellar.org/docs/build/quantum-readiness/ecosystem",
+          "note": "Developer docs: wallets, demos and account frameworks that already use ML-DSA"
         },
         {
           "text": "ZK proofs on Stellar",
@@ -332,6 +384,16 @@
           "text": "Signature formats ahead of post-quantum signers",
           "href": "https://github.com/orgs/stellar/discussions/2057",
           "note": "Design discussion on how signatures match signers once accounts take post-quantum keys. 3 Nov 2026"
+        },
+        {
+          "text": "Strkey encoding for post-quantum signers",
+          "href": "https://github.com/orgs/stellar/discussions/2083",
+          "note": "Design discussion: how the post-quantum signers that stage 2 adds would be written as Stellar strings (strkey, SEP-23). 15 Dec 2026"
+        },
+        {
+          "text": "Post-quantum signing for validators",
+          "href": "https://github.com/orgs/stellar/discussions/2084",
+          "note": "Design discussion: an ML-DSA key bound to each validator, and ML-DSA signatures in consensus, more likely to serve only as an emergency switch. 16 Dec 2026"
         },
         {
           "text": "Recovering unmigrated accounts by proof of seed",

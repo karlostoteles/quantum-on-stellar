@@ -1,0 +1,44 @@
+[package]
+name = "stwo-soroban-prover"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Generates Stwo proofs of the FibonacciSq statement in the format the Soroban verifier reads."
+
+[[bin]]
+name = "stwo-soroban-prover"
+path = "src/main.rs"
+
+[features]
+keccak = ["stwo-soroban-air/keccak"]
+# `count-ops`: field operations and Blake2s hashes per verifier phase (profiling, see README).
+op-count = ["stwo/op-count"]
+fast = ["stwo-soroban-air/fast"]
+# The `preimage-*` commands of the measurement prototype with a secret (src/preimage.rs).
+preimage = ["stwo-soroban-air/preimage", "dep:getrandom"]
+# The `membership-*` commands of the membership measurement prototype (src/membership.rs).
+membership = ["preimage", "stwo-soroban-air/membership"]
+# The `nullifier-*` commands of the membership-with-nullifier prototype (src/nullifier.rs).
+nullifier = ["membership", "stwo-soroban-air/nullifier"]
+# The `withdrawal-*` commands of the savings pool's withdrawal (src/withdrawal.rs).
+withdrawal = ["nullifier", "stwo-soroban-air/withdrawal", "dep:sha2"]
+# The `seed-*` commands of the seed-knowledge prototype (src/seed.rs). Test seeds only.
+seed = ["stwo-soroban-air/seed", "dep:getrandom"]
+
+[dependencies]
+stwo = { workspace = true, features = ["prover"] }
+stwo-constraint-framework = { workspace = true, features = ["prover"] }
+stwo-soroban-air = { workspace = true, features = ["std"] }
+postcard = { workspace = true, features = ["use-std"] }
+serde_json = "1"
+serde = { workspace = true }
+# System randomness for the blinding rows of the preimage prototype.
+getrandom = { version = "0.2", optional = true }
+# The withdrawal client names payees by the SHA-256 of their address (src/withdrawal.rs).
+sha2 = { version = "0.10", optional = true }
+
+[dev-dependencies]
+# The tests of `seed` hold the proven scalar against a reference SHA-512 and against the public
+# key of the SEP-0005 test accounts.
+sha2 = "0.10"
+curve25519-dalek = "4"

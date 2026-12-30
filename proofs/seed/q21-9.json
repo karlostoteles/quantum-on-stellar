@@ -1,0 +1,40 @@
+{
+  "air": {
+    "columns": 108,
+    "constraints": 114,
+    "preprocessed_columns": 13,
+    "rows": 512,
+    "rows_of_the_computation": 264,
+    "sampled_values": 284
+  },
+  "blinding": {
+    "free_columns": 8,
+    "free_columns_cover_the_rest": true,
+    "reviewed": false,
+    "rows": 242,
+    "rows_asked_by_counting_rule": 46
+  },
+  "fri": {
+    "fold_step": 3,
+    "log_blowup_factor": 8,
+    "log_last_layer_degree_bound": 0,
+    "n_queries": 21,
+    "pow_bits": 24,
+    "stwo_formula_bits": 192,
+    "taken_by_the_verifier": true
+  },
+  "native_verify": "Ok(192)",
+  "native_verify_us_median": 913,
+  "proof_bytes": 63568,
+  "proof_bytes_by_part": {
+    "fri": 20441,
+    "queried_values": 13328,
+    "sampled_values": 5696,
+    "trace_decommitments": 23911
+  },
+  "statement": {
+    "binding": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "log_n_rows": 9,
+    "scalar": "406f5c48cb41e1cec23aa006aea9eda7a1aa7536c821087fa762c470fa3cd946"
+  }
+}

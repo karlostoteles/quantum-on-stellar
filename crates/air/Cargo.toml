@@ -1,0 +1,43 @@
+[package]
+name = "stwo-soroban-air"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "The statement, AIR and verification routine shared by the prover and the Soroban contract."
+
+[features]
+default = []
+std = ["stwo/std", "stwo-constraint-framework/std"]
+# Keccak-256 channel instead of Blake2s (Soroban has keccak256 as a host function).
+keccak = []
+# Verifier split into phases, for profiling (crates/air/src/probe.rs). Not for deployment.
+probe = ["itertools", "stwo/probe"]
+# Cheaper verifier, same results (see PATCHES.md, change 6).
+fast = ["stwo/fast"]
+# Measurement prototype: a statement with a secret (src/preimage.rs). Not for deployment.
+preimage = []
+# Measurement prototype: membership in a list, built on the same permutation (src/membership.rs).
+membership = ["preimage"]
+# Measurement prototype: membership with a nullifier, built on `membership` (src/nullifier.rs).
+nullifier = ["membership"]
+# Prototype: the withdrawal of the private savings pool, built on `nullifier` (src/withdrawal.rs).
+withdrawal = ["nullifier"]
+# Prototype: SHA-2 compression as an AIR, for SHA-512 and SHA-256 (src/sha2.rs).
+sha2 = []
+# Prototype: knowing the seed of an Ed25519 key, built on `sha2` (src/seed.rs). Not for deployment.
+seed = ["sha2"]
+
+[dependencies]
+stwo = { workspace = true }
+stwo-constraint-framework = { workspace = true }
+serde = { workspace = true }
+num-traits = { workspace = true }
+# The envelope's encoding. Proof bytes are read by `reading::Reader`; `reading::decode` reads them
+# through postcard, as before 19 November, for the tests that hold `Reader` against it.
+postcard = { workspace = true }
+itertools = { workspace = true, optional = true }
+
+[dev-dependencies]
+postcard = { workspace = true, features = ["use-std"] }
+# The reference SHA-512 and SHA-256 that tests/sha2.rs holds the AIR against.
+sha2 = "0.10"

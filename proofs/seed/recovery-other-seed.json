@@ -1,0 +1,41 @@
+{
+  "air": {
+    "columns": 108,
+    "constraints": 114,
+    "preprocessed_columns": 13,
+    "rows": 512,
+    "rows_of_the_computation": 264,
+    "sampled_values": 284
+  },
+  "blinding": {
+    "free_columns": 8,
+    "free_columns_cover_the_rest": true,
+    "reviewed": false,
+    "rows": 242,
+    "rows_asked_by_counting_rule": 41
+  },
+  "file": "/home/medidor/out/fixtures/recovery-other-seed.bin",
+  "fri": {
+    "fold_step": 3,
+    "log_blowup_factor": 8,
+    "log_last_layer_degree_bound": 0,
+    "n_queries": 16,
+    "pow_bits": 24,
+    "stwo_formula_bits": 152,
+    "taken_by_the_verifier": true
+  },
+  "native_verify_us": 704,
+  "proof_bytes": 50932,
+  "proof_bytes_by_part": {
+    "fri": 16169,
+    "queried_values": 10158,
+    "sampled_values": 5682,
+    "trace_decommitments": 18727
+  },
+  "prove_ms": 1866,
+  "statement": {
+    "binding": "1603f9b63582e67966b344a08d02ad3ccff67685f81d8d24520187701fcb8a2c",
+    "log_n_rows": 9,
+    "scalar": "484654af29f67d555ddb1b8f390c1dca0543a507bb29b7b482615a2123c8ca41"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "air": {
+    "columns": 108,
+    "constraints": 114,
+    "preprocessed_columns": 13,
+    "rows": 512,
+    "rows_of_the_computation": 264,
+    "sampled_values": 284
+  },
+  "blinding": {
+    "free_columns": 8,
+    "free_columns_cover_the_rest": true,
+    "reviewed": false,
+    "rows": 242,
+    "rows_asked_by_counting_rule": 41
+  },
+  "file": "/home/medidor/out/fixtures/recovery-owner.bin",
+  "fri": {
+    "fold_step": 3,
+    "log_blowup_factor": 8,
+    "log_last_layer_degree_bound": 0,
+    "n_queries": 16,
+    "pow_bits": 24,
+    "stwo_formula_bits": 152,
+    "taken_by_the_verifier": true
+  },
+  "native_verify_us": 801,
+  "proof_bytes": 49554,
+  "proof_bytes_by_part": {
+    "fri": 15426,
+    "queried_values": 10195,
+    "sampled_values": 5680,
+    "trace_decommitments": 18055
+  },
+  "prove_ms": 3815,
+  "statement": {
+    "binding": "01785dc73b37336dbcc482dd1e9f6988ec62de478e9f86d43984cd05ae5aba76",
+    "log_n_rows": 9,
+    "scalar": "406f5c48cb41e1cec23aa006aea9eda7a1aa7536c821087fa762c470fa3cd946"
+  }
+}

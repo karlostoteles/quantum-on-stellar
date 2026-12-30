@@ -1,0 +1,7 @@
+/target
+*.log
+.stellar/
+node_modules/
+.keys/
+contracts/*/test_snapshots/
+__pycache__/

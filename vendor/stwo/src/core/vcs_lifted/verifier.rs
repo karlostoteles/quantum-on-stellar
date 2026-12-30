@@ -1,0 +1,460 @@
+use hashbrown::HashMap;
+#[cfg(not(feature = "fast"))]
+use hashbrown::hash_map::Entry;
+#[cfg(not(feature = "fast"))]
+use itertools::Itertools;
+use serde::{Deserialize, Serialize};
+#[cfg(not(feature = "fast"))]
+use std_shims::vec;
+use std_shims::Vec;
+use thiserror::Error;
+
+use crate::core::ColumnVec;
+use crate::core::fields::m31::BaseField;
+use crate::core::vcs_lifted::merkle_hasher::MerkleHasherLifted;
+
+/// The log number of consecutive QM31s packed into a single Merkle leaf.
+///
+/// When FRI layers are skipped, adjacent evaluation points are grouped into chunks of
+/// `2^LOG_PACKED_LEAF_SIZE` and hashed together, reducing the number of Merkle tree leaves.
+pub const LOG_PACKED_LEAF_SIZE: u32 = 2;
+pub const PACKED_LEAF_SIZE: usize = 1 << LOG_PACKED_LEAF_SIZE;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Default)]
+pub struct MerkleDecommitmentLifted<H: MerkleHasherLifted> {
+    /// Hash values that the verifier needs but cannot deduce from previous computations, in the
+    /// order they are needed.
+    pub hash_witness: Vec<H::Hash>,
+}
+
+impl<H: MerkleHasherLifted> MerkleDecommitmentLifted<H> {
+    pub const fn empty() -> Self {
+        Self { hash_witness: Vec::new() }
+    }
+}
+
+/// Auxiliary data for Merkle decommitment.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct MerkleDecommitmentLiftedAux<H: MerkleHasherLifted> {
+    /// For each layer, a map from node index to its hash value.
+    pub all_node_values: Vec<HashMap<usize, H::Hash>>,
+}
+
+pub struct ExtendedMerkleDecommitmentLifted<H: MerkleHasherLifted> {
+    pub decommitment: MerkleDecommitmentLifted<H>,
+    pub aux: MerkleDecommitmentLiftedAux<H>,
+}
+
+/// The verifier part of the vector commitment scheme.
+// TODO(Leo): the fields column_log_sizes contains more information than needed for implementing a
+// merkle verifier (knowing the max and length of column_log_sizes is enough). However, this info is
+// needed by the pcs and storing it here makes integration easier. Consider refactoring the API.
+pub struct MerkleVerifierLifted<H: MerkleHasherLifted> {
+    /// The commitment value.
+    pub root: H::Hash,
+    /// A vector containing the log sizes of the columns that were committed, in the order they
+    /// were sent to the MerkleProver (i.e. before sorting).
+    pub column_log_sizes: Vec<u32>,
+    /// The height of the Merkle tree: the lifting log size, which must be at least the largest
+    /// committed column's log size, and 0 when no columns were committed — the prover commits an
+    /// empty tree as a single hash of no data.
+    pub height: u32,
+}
+
+impl<H: MerkleHasherLifted> MerkleVerifierLifted<H> {
+    pub fn new(root: H::Hash, column_log_sizes: Vec<u32>, lifting_log_size: u32) -> Self {
+        match column_log_sizes.iter().copied().max() {
+            Some(max_column_log_size) => {
+                assert!(
+                    lifting_log_size >= max_column_log_size,
+                    "lifting_log_size (= {lifting_log_size}) < max_column_log_size (= \
+                     {max_column_log_size})"
+                );
+            }
+            None => assert!(
+                lifting_log_size == 0,
+                "lifting_log_size must be 0 when no columns are committed"
+            ),
+        };
+
+        Self { root, column_log_sizes, height: lifting_log_size }
+    }
+
+    /// Verifies the decommitment of the columns.
+    ///
+    /// Returns `Ok(())` if the decommitment is successfully verified (including
+    /// the case in which no columns were committed).
+    ///
+    /// # Arguments
+    ///
+    /// * `query_positions` - Indices of the query positions (assumed to be in range `[0,
+    ///   2^max_log_size)` where max_log_size is the log size of the largest column). Note that the
+    ///   positions are not necessarily sorted and may contain duplicates.
+    /// * `queried_values` - A vector of queried values according to the order in
+    ///   [`MerkleProver::decommit()`].
+    /// * `decommitment` - The decommitment object containing the hash witness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if any of the following conditions are met:
+    ///
+    /// * The witness is too long (not fully consumed).
+    /// * The witness is too short (missing values).
+    /// * The computed root does not match the expected root.
+    ///
+    /// # Note
+    ///
+    /// In the current implementation, the Merkle verifier expects a full row of values for each
+    /// query. This means that the vector of queried values will contain redundancies: whenever
+    /// two query positions map to the same index in a smaller column in the trace, the value at
+    /// that index is sent twice.
+    #[cfg(not(feature = "fast"))]
+    pub fn verify(
+        &self,
+        query_positions: &[usize],
+        queried_values: ColumnVec<Vec<BaseField>>,
+        decommitment: MerkleDecommitmentLifted<H>,
+    ) -> Result<(), MerkleVerificationError> {
+        if self.height == 0 {
+            return Ok(());
+        };
+        // Check that the structure of the input is consistent with the configurations.
+        assert_eq!(queried_values.len(), self.column_log_sizes.len());
+        for values in queried_values.iter() {
+            assert_eq!(values.len(), query_positions.len());
+        }
+
+        // Sort the queried values in ascending order by column log size.
+        let queried_values_sorted_by_log_size = queried_values
+            .into_iter()
+            .zip_eq(self.column_log_sizes.iter())
+            .sorted_by_key(|(_, col_log_size)| *col_log_size)
+            .map(|(vals, _)| vals)
+            .collect_vec();
+
+        // Dedup the query positions and the associated queried values.
+        let mut positions_and_values: HashMap<usize, Vec<BaseField>> = Default::default();
+        for (idx, pos) in query_positions.iter().enumerate() {
+            let values = queried_values_sorted_by_log_size
+                .iter()
+                .map(|col_vals| col_vals[idx])
+                .collect_vec();
+            match positions_and_values.entry(*pos) {
+                // If we encounter `pos` for the first time, we insert the queried values.
+                Entry::Vacant(entry) => {
+                    entry.insert(values);
+                }
+                // Otherwise, we check that the queried values are equal to what's already in the
+                // map.
+                Entry::Occupied(entry) => {
+                    let old_values = entry.get();
+                    assert_eq!(old_values, &values);
+                }
+            }
+        }
+
+        // Build the vector of pairs `(query_position, leaf_hash)`, sorted in ascending order by
+        // `query_position`. Note that the query positions are already deduplicated by the hash map.
+        let mut prev_layer_hashes: Vec<(usize, H::Hash)> = positions_and_values
+            .into_iter()
+            .sorted_by_key(|(pos, _)| *pos)
+            .map(|(pos, values)| {
+                let mut hasher = H::default();
+                hasher.update_leaf(&values);
+                (pos, hasher.finalize())
+            })
+            .collect();
+
+        let mut hash_witness = decommitment.hash_witness.into_iter();
+        // Verify inner layers
+        for _ in 0..self.height {
+            let mut curr_layer_hashes: Vec<(usize, H::Hash)> = vec![];
+            // Chunk the previous layer by siblings.
+            for chunk in prev_layer_hashes.as_slice().chunk_by(|a, b| a.0 ^ 1 == b.0) {
+                // If `chunk` has length 1, we need to fetch the brother of `hash_0` from the
+                // witness.
+                let (idx_0, hash_0) = chunk[0];
+                let children = if chunk.len() == 1 {
+                    let witness =
+                        hash_witness.next().ok_or(MerkleVerificationError::WitnessTooShort)?;
+                    match idx_0 & 1 {
+                        0 => (hash_0, witness),
+                        1 => (witness, hash_0),
+                        _ => unreachable!(),
+                    }
+                } else {
+                    let (_, hash_1) = chunk[1];
+                    (hash_0, hash_1)
+                };
+
+                curr_layer_hashes.push((idx_0 >> 1, H::hash_children(children)));
+            }
+            prev_layer_hashes = curr_layer_hashes;
+        }
+        // Check that the witness has been consumed.
+        if hash_witness.next().is_some() {
+            return Err(MerkleVerificationError::WitnessTooLong);
+        }
+
+        let [(_, computed_root)] = prev_layer_hashes.try_into().unwrap();
+        if computed_root != self.root {
+            return Err(MerkleVerificationError::RootMismatch);
+        }
+
+        Ok(())
+    }
+    /// stwo-soroban patch (`fast`): the same check with the same hashing order and witness order,
+    /// without the per-position allocations, hash map and sorts of the original: one scratch row for
+    /// the leaf values, two reused layer buffers, and sorting only when the positions are not
+    /// already strictly increasing (they are, in the verifier's own calls).
+    #[cfg(feature = "fast")]
+    pub fn verify(
+        &self,
+        query_positions: &[usize],
+        queried_values: ColumnVec<Vec<BaseField>>,
+        decommitment: MerkleDecommitmentLifted<H>,
+    ) -> Result<(), MerkleVerificationError> {
+        self.verify_ref(query_positions, &queried_values, &decommitment)
+    }
+
+    /// stwo-soroban patch (`fast`): [`Self::verify`] on borrowed inputs, so callers need not clone
+    /// the queried values and the witness.
+    #[cfg(feature = "fast")]
+    pub fn verify_ref(
+        &self,
+        query_positions: &[usize],
+        queried_values: &[Vec<BaseField>],
+        decommitment: &MerkleDecommitmentLifted<H>,
+    ) -> Result<(), MerkleVerificationError> {
+        if self.height == 0 {
+            return Ok(());
+        };
+        // stwo-soroban patch (`fast`, 3 December): a tree that does not carry one value per column
+        // and query position is an error, where the original stops at a failed assertion. The
+        // positions come from the transcript, so a changed proof can get here with another count
+        // of them than its values were written for (two drawn positions that coincide are one).
+        // Such values do not open to the root: the error says so, with no new variant, so that
+        // the default build and the code that matches on this error stay as they are.
+        if queried_values.len() != self.column_log_sizes.len() || queried_values.iter().any(|values| values.len() != query_positions.len()) {
+            return Err(MerkleVerificationError::RootMismatch);
+        }
+        // stwo-soroban patch (`host-merkle`, `host-blake2s`): the rest of this check done by the
+        // hasher's external path (prototype host functions), on the same inputs, same result.
+        #[cfg(any(feature = "host-merkle", feature = "host-blake2s"))]
+        if let Some(result) = H::verify_decommitment_externally(
+            &self.root,
+            &self.column_log_sizes,
+            self.height,
+            query_positions,
+            queried_values,
+            &decommitment.hash_witness,
+        ) {
+            return result;
+        }
+        let n_cols = queried_values.len();
+
+        // Column order: ascending log size, stable (same as sorting the columns themselves).
+        let mut order: Vec<usize> = (0..n_cols).collect();
+        if !self.column_log_sizes.windows(2).all(|w| w[0] <= w[1]) {
+            sort_indices_by_key(&mut order, |c| self.column_log_sizes[c]);
+        }
+
+        // Query order: ascending position, duplicates checked for equal values and dropped.
+        let mut query_idx: Vec<usize> = (0..query_positions.len()).collect();
+        if !query_positions.windows(2).all(|w| w[0] < w[1]) {
+            sort_indices_by_key(&mut query_idx, |i| query_positions[i]);
+            let mut deduped: Vec<usize> = Vec::with_capacity(query_idx.len());
+            for &i in &query_idx {
+                if let Some(&j) = deduped.last() {
+                    if query_positions[j] == query_positions[i] {
+                        // stwo-soroban patch (`fast`, 3 December): an error, not a failed assertion.
+                        if queried_values.iter().any(|col| col[j] != col[i]) {
+                            return Err(MerkleVerificationError::RootMismatch);
+                        }
+                        continue;
+                    }
+                }
+                deduped.push(i);
+            }
+            query_idx = deduped;
+        }
+
+        // Leaf hashes, in position order.
+        let mut row: Vec<BaseField> = Vec::with_capacity(n_cols);
+        let mut prev_layer: Vec<(usize, H::Hash)> = Vec::with_capacity(query_idx.len());
+        for &i in &query_idx {
+            row.clear();
+            for &c in &order {
+                row.push(queried_values[c][i]);
+            }
+            let mut hasher = H::default();
+            hasher.update_leaf(&row);
+            prev_layer.push((query_positions[i], hasher.finalize()));
+        }
+
+        let mut hash_witness = decommitment.hash_witness.iter().copied();
+        let mut curr_layer: Vec<(usize, H::Hash)> = Vec::with_capacity(prev_layer.len());
+        for _ in 0..self.height {
+            curr_layer.clear();
+            let mut k = 0;
+            while k < prev_layer.len() {
+                let (idx_0, hash_0) = prev_layer[k];
+                let children = if k + 1 < prev_layer.len() && prev_layer[k + 1].0 == idx_0 ^ 1 {
+                    k += 2;
+                    (hash_0, prev_layer[k - 1].1)
+                } else {
+                    k += 1;
+                    let witness =
+                        hash_witness.next().ok_or(MerkleVerificationError::WitnessTooShort)?;
+                    if idx_0 & 1 == 0 { (hash_0, witness) } else { (witness, hash_0) }
+                };
+                curr_layer.push((idx_0 >> 1, H::hash_children(children)));
+            }
+            core::mem::swap(&mut prev_layer, &mut curr_layer);
+        }
+        if hash_witness.next().is_some() {
+            return Err(MerkleVerificationError::WitnessTooLong);
+        }
+        if prev_layer.len() != 1 || prev_layer[0].1 != self.root {
+            return Err(MerkleVerificationError::RootMismatch);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+pub enum MerkleVerificationError {
+    #[error("Witness is too short.")]
+    WitnessTooShort,
+    #[error("Witness is too long.")]
+    WitnessTooLong,
+    #[error("Root mismatch.")]
+    RootMismatch,
+}
+
+/// stwo-soroban patch (`fast`): stable sort of `indices` by `key`, by insertion. `verify_ref`
+/// sorts the columns of a tree and the queries of a proof, and only when they do not already come
+/// in order; in a Soroban contract the standard library's stable sort is some 5 KB of Wasm for
+/// each of the two.
+#[cfg(feature = "fast")]
+pub(crate) fn sort_indices_by_key<K: PartialOrd>(indices: &mut [usize], key: impl Fn(usize) -> K) {
+    for i in 1..indices.len() {
+        let mut j = i;
+        while j > 0 && key(indices[j - 1]) > key(indices[j]) {
+            indices.swap(j - 1, j);
+            j -= 1;
+        }
+    }
+}
+
+#[cfg(all(test, feature = "prover"))]
+mod tests {
+    use num_traits::Zero;
+    use rand::rngs::SmallRng;
+    use rand::{Rng, SeedableRng};
+
+    use crate::core::fields::m31::BaseField;
+    use crate::core::vcs::blake2_hash::Blake2sHash;
+    use crate::core::vcs_lifted::blake2_merkle::Blake2sMerkleHasher;
+    use crate::core::vcs_lifted::test_utils::prepare_merkle;
+    use crate::core::vcs_lifted::verifier::{MerkleVerificationError, MerkleVerifierLifted};
+    use crate::prover::backend::CpuBackend;
+    use crate::prover::vcs_lifted::prover::MerkleProverLifted;
+
+    #[test]
+    fn test_merkle_success() {
+        let (queries, decommitment, values, verifier) = prepare_merkle::<Blake2sMerkleHasher>();
+
+        verifier.verify(&queries, values, decommitment).unwrap();
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn test_merkle_success_poseidon() {
+        use crate::core::vcs_lifted::poseidon252_merkle::Poseidon252MerkleHasher;
+        let (queries, decommitment, values, verifier) = prepare_merkle::<Poseidon252MerkleHasher>();
+        verifier.verify(&queries, values, decommitment).unwrap();
+    }
+
+    #[test]
+    fn test_merkle_invalid_witness() {
+        let (queries, mut decommitment, values, verifier) = prepare_merkle::<Blake2sMerkleHasher>();
+        decommitment.hash_witness[4] = Blake2sHash::default();
+
+        assert_eq!(
+            verifier.verify(&queries, values, decommitment).unwrap_err(),
+            MerkleVerificationError::RootMismatch
+        );
+    }
+
+    #[test]
+    fn test_merkle_invalid_witness_poseidon() {
+        let (queries, mut decommitment, values, verifier) = prepare_merkle::<Blake2sMerkleHasher>();
+        decommitment.hash_witness[4] = Blake2sHash::default();
+
+        assert_eq!(
+            verifier.verify(&queries, values, decommitment).unwrap_err(),
+            MerkleVerificationError::RootMismatch
+        );
+    }
+
+    #[test]
+    fn test_merkle_invalid_value() {
+        let (queries, decommitment, mut values, verifier) = prepare_merkle::<Blake2sMerkleHasher>();
+        values[0][2] = BaseField::zero();
+
+        assert_eq!(
+            verifier.verify(&queries, values, decommitment).unwrap_err(),
+            MerkleVerificationError::RootMismatch
+        );
+    }
+
+    #[test]
+    fn test_merkle_witness_too_short() {
+        let (queries, mut decommitment, values, verifier) = prepare_merkle::<Blake2sMerkleHasher>();
+        decommitment.hash_witness.pop();
+
+        assert_eq!(
+            verifier.verify(&queries, values, decommitment).unwrap_err(),
+            MerkleVerificationError::WitnessTooShort
+        );
+    }
+
+    #[test]
+    fn test_merkle_witness_too_long() {
+        let (queries, mut decommitment, values, verifier) = prepare_merkle::<Blake2sMerkleHasher>();
+        decommitment.hash_witness.push(Blake2sHash::default());
+
+        assert_eq!(
+            verifier.verify(&queries, values, decommitment).unwrap_err(),
+            MerkleVerificationError::WitnessTooLong
+        );
+    }
+
+    #[test]
+    fn test_merkle_unsorted_and_duplicate_query_positions() {
+        let mut rng = SmallRng::seed_from_u64(42);
+        let log_sizes = vec![3, 4, 3];
+        let cols: Vec<Vec<BaseField>> = log_sizes
+            .iter()
+            .map(|&log_size| {
+                (0..(1 << log_size))
+                    .map(|_| BaseField::from(rng.random_range(1..(1u32 << 30))))
+                    .collect()
+            })
+            .collect();
+        let max_log_size = *log_sizes.iter().max().unwrap();
+
+        let merkle = MerkleProverLifted::<CpuBackend, Blake2sMerkleHasher>::commit(
+            cols.iter().collect(),
+            max_log_size,
+            0,
+        );
+
+        // Queries given out of order with a duplicate.
+        let queries = vec![13, 3, 7, 3, 1];
+        let (values, decommitment) = merkle.decommit(&queries, cols.iter().collect());
+        let verifier = MerkleVerifierLifted::new(merkle.root(), log_sizes, max_log_size);
+        verifier.verify(&queries, values, decommitment.decommitment).unwrap();
+    }
+}

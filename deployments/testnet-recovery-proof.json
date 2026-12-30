@@ -1,0 +1,137 @@
+{
+  "network": "testnet",
+  "replaces": "the deployment of 9 December 2026, whose record is kept as testnet-recovery-proof-2026-12-09.json: builds of before, still on testnet, whose verifier takes settings this one refuses",
+  "events": [
+    {
+      "at": "2026-12-27T09:04:33.856Z",
+      "kind": "deploy",
+      "steps": [
+        {
+          "step": "upload the verifier",
+          "tx": "6aa4285db366c525a9966c61c6791717a4a48fd964320d398ef6b1962e6a280b",
+          "ledger": 6467724,
+          "instructions": 103412028,
+          "resource_fee_stroops": 113806528,
+          "envelope_bytes": 121944,
+          "result": "91507ac55eb59213251a153a4126d5642e9432468f996df65a4cd92bc53f27ae",
+          "fee_charged_stroops": 98991271
+        },
+        {
+          "step": "create the verifier",
+          "tx": "3cffdb27db6681c8cf44d1fee27b3cd3a9205329f42e0a504ec2c8194ec71857",
+          "ledger": 6467725,
+          "instructions": 705544,
+          "resource_fee_stroops": 21278,
+          "envelope_bytes": 536,
+          "result": "CBZWW564K6DIXTH47IQHSZUQEG2QKJFO3LMPBYVXKMAR5ZW3RQ2Q7GN5",
+          "fee_charged_stroops": 14852
+        },
+        {
+          "step": "upload the recovery",
+          "tx": "1616e826c0becbd2e991b74e297b37a20527a507540acb087ca218debd1238ea",
+          "ledger": 6467726,
+          "instructions": 23395976,
+          "resource_fee_stroops": 26086484,
+          "envelope_bytes": 26764,
+          "result": "4b432a2ef82cef6799145e3a603da6299eed3c13c9554de426b9b462a541f7ab",
+          "fee_charged_stroops": 22685622
+        },
+        {
+          "step": "create the recovery",
+          "tx": "a336786f113aba30e75dbed3fed5a48d8b3744ae46f62906804edcc136936fb8",
+          "ledger": 6467727,
+          "instructions": 882599,
+          "resource_fee_stroops": 38633,
+          "envelope_bytes": 648,
+          "result": "CB5CUTPBHEAYQECUPV3DX54AIEHCCIVXGDFDLOR6KLNEACU4CA4YHHCV",
+          "fee_charged_stroops": 29991
+        }
+      ]
+    },
+    {
+      "at": "2026-12-27T09:07:01.671Z",
+      "kind": "recover",
+      "account": "SEP-0005 test 1, m/44'/148'/0'",
+      "owner_key_sha256": "73421d872c22d797305630bda6340e9687767d5a6acea4bfdd8de4cb58963e00",
+      "proof_bytes": 51087,
+      "proof_sha256": "49ee20980f070bbd4667703591262109b73bb124171c43c7fa1ade6f1a093a71",
+      "binding": "3449c271027fcb01ed9a503f8279b88bf398ca7ef2a3d74a900bc8e86e5a1fb7",
+      "refused_before": {
+        "copied_with_another_key": "Error(Contract, #2)",
+        "claimed_for_another_account": "Error(Contract, #2)",
+        "one_bit_changed": "Error(Contract, #1)"
+      },
+      "step": {
+        "step": "recover",
+        "tx": "214c13769a5bbc84af90a62ce733782da06ea1e625da15d4138ff90e47b44bcf",
+        "ledger": 6467752,
+        "instructions": 56925375,
+        "resource_fee_stroops": 179269,
+        "envelope_bytes": 53000,
+        "result": {
+          "new_key_sha256": "73421d872c22d797305630bda6340e9687767d5a6acea4bfdd8de4cb58963e00",
+          "recovered_at": 6467752
+        },
+        "fee_charged_stroops": 159939,
+        "metered_instructions": 54731533,
+        "metered_memory_bytes": 3131755
+      },
+      "the_same_again": "Error(Contract, #3)",
+      "recovered": {
+        "new_key_sha256": "73421d872c22d797305630bda6340e9687767d5a6acea4bfdd8de4cb58963e00",
+        "recovered_at": 6467752
+      },
+      "record_live_until_ledger": 6588711
+    },
+    {
+      "at": "2026-12-27T09:07:27.115Z",
+      "kind": "keep",
+      "days": 96.635301,
+      "step": {
+        "step": "keep the record for 96.635301 days",
+        "tx": "5fd8533b0c54240016284779db00eb82e010ea6336d8b05ac9005af4cb78f73d",
+        "ledger": 6467757,
+        "instructions": 0,
+        "resource_fee_stroops": 339717,
+        "envelope_bytes": 324,
+        "result": null,
+        "fee_charged_stroops": 291499
+      },
+      "record_live_until_ledger": 8137615
+    },
+    {
+      "at": "2026-12-27T09:07:35.000Z",
+      "kind": "extend",
+      "note": "scripts/extend-ttl.mjs, which keeps no record of its own: the instance and the code of each contract, to where the other testnet contracts live until (3 April 2027)",
+      "steps": [
+        {
+          "step": "keep the verifier",
+          "tx": "12b5ddd782c81b8ba80523b2530d5a3f39a7352c0fa9f93a34abc082931fff48",
+          "ledger": 6467758,
+          "fee_charged_stroops": 1263113735,
+          "instance_and_code_live_until_ledger": 8137616
+        },
+        {
+          "step": "keep the recovery",
+          "tx": "e3a2b87c7807793de9a921eb9b5c02894c41bdf1a262dbec19f2835502c145aa",
+          "ledger": 6467759,
+          "fee_charged_stroops": 289794524,
+          "instance_and_code_live_until_ledger": 8137617
+        }
+      ]
+    }
+  ],
+  "verifier": {
+    "id": "CBZWW564K6DIXTH47IQHSZUQEG2QKJFO3LMPBYVXKMAR5ZW3RQ2Q7GN5",
+    "wasm_bytes": 121696,
+    "wasm_sha256": "91507ac55eb59213251a153a4126d5642e9432468f996df65a4cd92bc53f27ae"
+  },
+  "recovery": {
+    "id": "CB5CUTPBHEAYQECUPV3DX54AIEHCCIVXGDFDLOR6KLNEACU4CA4YHHCV",
+    "wasm_bytes": 26513,
+    "wasm_sha256": "4b432a2ef82cef6799145e3a603da6299eed3c13c9554de426b9b462a541f7ab",
+    "cutoff_ledger": 6467725,
+    "min_queries": 16
+  },
+  "record_key": "AAAABgAAAAF6Kk3hOQGIEFR9djv3gEEOISK3MMo1uj5S2kAKnBA5gwAAABAAAAABAAAAAgAAAA8AAAAJUmVjb3ZlcmVkAAAAAAAADQAAACDjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAE="
+}

@@ -1,0 +1,30 @@
+[package]
+name = "stwo-soroban-seed"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Measurement prototype: verifies on Soroban a Stwo proof of knowing the seed of an Ed25519 scalar."
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[features]
+# Cheaper verifier, same results: SEED=1 FAST=1 ./scripts/build-contract.sh (PATCHES.md, change 6).
+fast = ["stwo-soroban-air/fast", "stwo/fast"]
+
+[dependencies]
+soroban-sdk = { version = "29.0.1", features = ["alloc"] }
+stwo-soroban-air = { workspace = true, features = ["seed"] }
+stwo = { workspace = true }
+
+# Same stub as the verifier contract: starknet-ff depends on getrandom, which has no backend on
+# wasm32v1-none. The verifier never draws randomness.
+[target.'cfg(target_family = "wasm")'.dependencies]
+getrandom = { version = "0.2", default-features = false, features = ["custom"] }
+
+[dev-dependencies]
+soroban-sdk = { version = "29.0.1", features = ["testutils", "alloc"] }
+postcard = { workspace = true, features = ["use-std"] }
+stwo-soroban-air = { workspace = true, features = ["seed", "std"] }

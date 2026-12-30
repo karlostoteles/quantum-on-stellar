@@ -1,0 +1,17 @@
+[package]
+name = "stwo-soroban-shake"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Removes from a contract's Wasm the spec entries it does not use, as `stellar contract build` does."
+
+[[bin]]
+name = "shake-spec"
+path = "src/main.rs"
+
+[dependencies]
+# The same crates and versions the Soroban SDK is built with (see Cargo.lock): the marker scan and
+# the filter are the SDK's own.
+soroban-spec = "=29.0.1"
+stellar-xdr = { version = "=28.0.0", default-features = false, features = ["std"] }

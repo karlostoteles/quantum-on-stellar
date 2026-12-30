@@ -1,0 +1,145 @@
+use serde::{Deserialize, Serialize};
+
+use super::hasher::Hasher;
+use super::merkle_hasher::MerkleHasherLifted;
+use crate::core::channel::{Blake2sChannel, Blake2sM31Channel, MerkleChannel};
+use crate::core::fields::m31::BaseField;
+use crate::core::vcs::blake2_hash::{Blake2sHash, Blake2sHasherGeneric};
+
+pub type Blake2sMerkleHasher = Blake2sHasherGeneric<false>;
+
+impl<const IS_M31_OUTPUT: bool> Hasher for Blake2sHasherGeneric<IS_M31_OUTPUT> {
+    type Hash = Blake2sHash;
+
+    fn hash_u32s(words: &[u32]) -> Self::Hash {
+        let mut hasher = Self::default();
+        words.iter().for_each(|word| hasher.update(&word.to_le_bytes()));
+        hasher.finalize()
+    }
+
+    fn hash_u32s_followed_by_digest(words: &[u32], digest: Self::Hash) -> Self::Hash {
+        let mut hasher = Self::default();
+        words.iter().for_each(|word| hasher.update(&word.to_le_bytes()));
+        hasher.update(&digest.0);
+        hasher.finalize()
+    }
+}
+
+impl MerkleHasherLifted for Blake2sMerkleHasher {
+    #[cfg(not(feature = "fast"))]
+    fn hash_children(children_hashes: (Self::Hash, Self::Hash)) -> Self::Hash {
+        let mut hasher = Self::default();
+        let (left_child, right_child) = children_hashes;
+        hasher.update(&left_child.0);
+        hasher.update(&right_child.0);
+
+        hasher.finalize()
+    }
+
+    /// stwo-soroban patch (`fast`): the same 64-byte hash in one compression.
+    #[cfg(feature = "fast")]
+    fn hash_children(children_hashes: (Self::Hash, Self::Hash)) -> Self::Hash {
+        #[cfg(feature = "op-count")]
+        crate::core::op_count::blake2s_finalized(64);
+        let (left_child, right_child) = children_hashes;
+        Blake2sHash(crate::core::vcs::blake2_hash::fast_blake2s::hash_two(&left_child.0, &right_child.0))
+    }
+
+    #[cfg(not(feature = "fast"))]
+    fn update_leaf(&mut self, column_values: &[BaseField]) {
+        column_values.iter().for_each(|x| self.update(&x.0.to_le_bytes()));
+    }
+
+    /// stwo-soroban patch (`fast`): the same bytes (little-endian u32s) in one update.
+    #[cfg(feature = "fast")]
+    fn update_leaf(&mut self, column_values: &[BaseField]) {
+        #[cfg(target_endian = "little")]
+        self.update(bytemuck::cast_slice(column_values));
+        #[cfg(not(target_endian = "little"))]
+        column_values.iter().for_each(|x| self.update(&x.0.to_le_bytes()));
+    }
+
+    fn finalize(self) -> Self::Hash {
+        self.finalize()
+    }
+
+    /// stwo-soroban patch (`host-merkle`, `host-blake2s`): see [`super::host_merkle`].
+    #[cfg(any(feature = "host-merkle", feature = "host-blake2s"))]
+    fn verify_decommitment_externally(
+        root: &Self::Hash,
+        column_log_sizes: &[u32],
+        height: u32,
+        query_positions: &[usize],
+        queried_values: &[std_shims::Vec<BaseField>],
+        hash_witness: &[Self::Hash],
+    ) -> Option<Result<(), crate::core::vcs_lifted::verifier::MerkleVerificationError>> {
+        Some(super::host_merkle::verify(
+            root,
+            column_log_sizes,
+            height,
+            query_positions,
+            queried_values,
+            hash_witness,
+        ))
+    }
+}
+
+/// A [`MerkleChannel`] that commits with the **standard** Blake2s Merkle hasher and runs
+/// Fiat-Shamir through the **standard** Blake2s channel.
+#[derive(Default)]
+pub struct Blake2sMerkleChannel;
+
+impl MerkleChannel for Blake2sMerkleChannel {
+    type C = Blake2sChannel;
+    type H = Blake2sMerkleHasher;
+
+    fn mix_hash(channel: &mut Self::C, hash: Blake2sHash) {
+        channel.update_digest(Blake2sHasherGeneric::<false>::concat_and_hash(
+            &channel.digest(),
+            &hash,
+        ));
+    }
+}
+
+/// A [`MerkleChannel`] that commits with the **standard** (non-`M31`-reduced) Blake2s Merkle
+/// hasher, while running Fiat-Shamir through the **`M31`** Blake2s channel.
+///
+/// All challenge and query derivation in the reduced field.
+/// This avoids the standard channel's rejection sampling and raw-word query draws
+/// (`Channel::draw_u32s`).
+#[derive(Default)]
+pub struct Blake2sM31MerkleChannel;
+
+impl MerkleChannel for Blake2sM31MerkleChannel {
+    type C = Blake2sM31Channel;
+    type H = Blake2sMerkleHasher;
+
+    fn mix_hash(channel: &mut Self::C, hash: Blake2sHash) {
+        // Mix the *unreduced* digest into the channel.
+        channel
+            .update_digest(Blake2sHasherGeneric::<true>::concat_and_hash(&channel.digest(), &hash));
+    }
+}
+
+/// Dummy implementations of `Serialize` and `Deserialize` for `Blake2sMerkleHasher` (we
+/// cannot simply derive them because its inner field doesn't implement these traits and is from an
+/// external crate).
+/// Note: remove this code when possible.
+impl Serialize for Blake2sMerkleHasher {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let ser = serializer.serialize_struct("Blake2sMerkleHasher", 1)?;
+        serde::ser::SerializeStruct::end(ser)
+    }
+}
+
+impl<'de> Deserialize<'de> for Blake2sMerkleHasher {
+    fn deserialize<D>(_deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        Ok(Self::default())
+    }
+}

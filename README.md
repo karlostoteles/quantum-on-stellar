@@ -58,7 +58,7 @@ frame and stay still for a reader who asked for less motion), and the links insi
   (sources and short answers). Each says its thing in a few words. The full text is on the page
   too, folded underneath in `<details>` elements, so it opens without JavaScript.
 - **Pictures instead of paragraphs.** The line of work is shown as the journey of one proof: a
-  device makes it, 45 KB travel, a contract checks it. Each open question has a small picture.
+  device makes it, 42 KB travel, a contract checks it. Each open question has a small picture.
   They are drawn finished, in HTML, SVG and CSS. When JavaScript runs and the reader has not asked
   for less motion, each one plays as it comes into view. What a picture shows is also said in
   words next to it.

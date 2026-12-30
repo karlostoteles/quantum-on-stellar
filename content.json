@@ -83,7 +83,7 @@
   "line": {
     "title": "Hashes only",
     "note": "The line of work behind this page, and where it stands.",
-    "asOf": "2026-12-22",
+    "asOf": "2026-12-30",
     "headline": "Your device makes the proof. Stellar checks it.",
     "standfirst": "STARK proofs checked by a contract with nothing but hashes: no pairing curves, no trusted setup.",
     "caveat": "A research prototype: not audited, the hiding of the secret is unreviewed, and at these settings it is not yet at post-quantum strength.",
@@ -93,14 +93,14 @@
         "does": "makes the proof"
       },
       "proof": {
-        "figure": "45 KB",
-        "name": "45 KB of proof",
+        "figure": "42 KB",
+        "name": "42 KB of proof",
         "does": "nothing but hashes"
       },
       "chain": {
         "name": "Stellar testnet",
         "does": "a contract checks it",
-        "figures": "48–50 M instructions, 12% of one transaction",
+        "figures": "45–47 M instructions, 12% of one transaction",
         "share": 12
       }
     },
@@ -111,7 +111,7 @@
     "figures": [
       [
         "Instructions to verify",
-        "48–50 M"
+        "45–47 M"
       ],
       [
         "Share of one transaction",
@@ -119,11 +119,11 @@
       ],
       [
         "Proof size",
-        "45 KB"
+        "42 KB"
       ],
       [
         "Generated in a browser",
-        "1 to 2 s"
+        "1 to 8 s"
       ],
       [
         "On a phone",
@@ -131,7 +131,7 @@
       ],
       [
         "Contract size",
-        "84% of the limit"
+        "85% of the limit"
       ],
       [
         "Curves, trusted setup",

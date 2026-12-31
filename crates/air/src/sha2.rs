@@ -51,10 +51,28 @@
 //! Divided by the vanishing polynomial of the trace domain it is a fixed polynomial times the
 //! free column, so the composition polynomial carries a random polynomial of its own; so does
 //! the polynomial FRI folds, which takes in every column; and every leaf of the trace tree
-//! hashes eight values nobody else knows.
+//! hashes eight values nobody else knows. In the composition polynomial that random polynomial
+//! is there to hide how it splits into the two halves that are committed. It does not hide its
+//! value at a query, where the free columns are opened too.
+//!
+//! The composition polynomial at a query. A proof opens it there, and its value depends on the
+//! columns at the query moved by the offsets the rules read, which are not opened. What hides
+//! it is the bit columns three rows back. `aux_words` reads them in Maj and Ch only, and both
+//! are affine in them: a bit three rows back enters each once, times a factor that the bits of
+//! the other two rows fix. The six rules they enter take six consecutive powers of the random
+//! coefficient. So those 64 values, random and opened nowhere, mask the four field elements a
+//! proof shows per query: the map from the 64 to the four is affine and onto, but for a
+//! negligible set of the opened values and of the random coefficient. That is for a query with
+//! no other query exactly three rows away, forward or back. For one that has, the limb columns
+//! must hide the five more values each is read at, and the rows with no word (260 of the 2^9:
+//! the deep rows and 18 more, which `witness` fills at random too) have room for that with up
+//! to 39 queries, and with 40 unless every query has another three rows away. Written down on
+//! 31 December 2026; before that, these comments gave the free columns as what hides that
+//! value.
 //!
 //! How many blinding rows and free columns are enough is a count (`blinding_rows`,
-//! `free_columns_cover`), as in the other statements with a secret. A count is not a proof.
+//! `free_columns_cover`), as in the other statements with a secret. A count is not a proof,
+//! and neither is the argument above: no cryptographer has reviewed it.
 use alloc::vec;
 use alloc::vec::Vec;
 use core::ops::{Add, Mul, Sub};
@@ -778,12 +796,16 @@ pub fn other_values_shown(fri: &FriConfig, log_n_rows: u32) -> usize {
     composition + EXT * in_fri
 }
 
-/// Blinding rows asked of a proof made with `fri`: a count, not a proof. A proof shows of a column
+/// Blinding rows asked of a proof made with `fri`: a count, not a proof. A proof opens of a column
 /// one base-field value per query and four per row it is sampled at; the limb columns of the
 /// word, sampled at six rows, are read the most. On a deep row every column but the masks holds
-/// its own random value, so a column needs as many deep rows as values are shown of it. One more
-/// row is asked for. (A mask column has its own random value on the rows that are not deep, of
-/// which there are always more.)
+/// its own random value, so a column needs as many deep rows as values are opened of it. One more
+/// row is asked for: with exactly as many, the values can fail to be independent. (A mask column
+/// has its own random value on the rows that are not deep, of which there are always more.)
+/// This counts what is opened. A proof also shows the composition polynomial at each query,
+/// which depends on the columns at the query moved by their offsets: what hides that is in the
+/// module comment ("The composition polynomial at a query"), and where it falls to the limb
+/// columns it asks five rows more for each query that has another exactly three rows away.
 pub fn blinding_rows(fri: &FriConfig) -> usize {
     fri.n_queries + 4 * WORD_OFFSETS.len() + 1
 }
@@ -791,7 +813,9 @@ pub fn blinding_rows(fri: &FriConfig) -> usize {
 /// Whether the free columns cover what a proof shows besides the trace columns: the second count.
 /// They hold 2^`log_n_rows` random values each. A proof shows `n_queries + 4` values of each, and
 /// the rest must be at least what it shows of the composition polynomial and inside FRI
-/// (`other_values_shown`), which only the free columns blind.
+/// (`other_values_shown`). It is a count of dimensions, and it counts more than falls to them: of
+/// the composition polynomial what falls to them is the split into its two halves, not its value
+/// at a query (module comment, "The composition polynomial at a query").
 pub fn free_columns_cover(fri: &FriConfig, log_n_rows: u32) -> bool {
     let random = N_FREE * ((1usize << log_n_rows) - (fri.n_queries + 4));
     random > other_values_shown(fri, log_n_rows)

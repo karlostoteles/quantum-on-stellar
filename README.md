@@ -269,26 +269,42 @@ of randomness:
    and read none ("deep" rows). Every rule that can be switched off is off there, so bits, limbs
    and carries are random field elements; the four computed words, whose degree-3 rules cannot be
    switched off, get a mask column each (`word = f(bits) + deep * mask`), so they are random there
-   too. A proof shows of a column one value per query and four per row it is sampled at, 40 at
+   too. A proof opens of a column one value per query and four per row it is sampled at, 40 at
    most with the 16 queries of the least setting; there are 242 deep rows, and on the real
    domains those 40 values are 40 independent combinations of them (a rank check among the
    prover's tests).
-2. *The composition polynomial.* Eight free columns, random on every row, each with the rule
-   `bits_on * deep * free = 0`, which holds for any value because the two selectors are never both
-   on. Divided by the vanishing polynomial it puts a random polynomial into the composition.
-3. *FRI and the Merkle leaves.* The same eight columns are in the polynomial FRI folds and in
+2. *The composition polynomial at a query.* A proof opens it there too, and its value depends on
+   the columns at the query moved by the rows the rules read, which are not opened. What hides it
+   is the bit columns three rows back: two of the computed words read them, in Maj and Ch, and
+   both are affine in them, so 64 values that are random and opened nowhere mask the four field
+   elements shown per query (the map from the 64 to the four is onto, but for a negligible set of
+   challenges and opened values). That is for a query with no other query exactly three rows
+   away. For one that has, the limb columns must hide five more values each, and the rows that
+   hold no word (the 242 deep rows and 18 more, random too) have room for it; the count is in
+   the comment at the top of `crates/air/src/sha2.rs`, "The composition polynomial at a query".
+3. *The split of the composition polynomial.* Eight free columns, random on every row, each with
+   the rule `bits_on * deep * free = 0`, which holds for any value because the two selectors are
+   never both on. Divided by the vanishing polynomial it puts a random polynomial into the
+   composition, there to hide how it splits into the two halves that are committed. It does not
+   hide the value of 2: the free columns are opened at the query too.
+4. *FRI and the Merkle leaves.* The same eight columns are in the polynomial FRI folds and in
    every leaf of the trace tree.
 
+Corrected on 31 December 2026, on writing the argument down end to end (it is not in this
+repository, and no cryptographer has reviewed it). The list had three items and gave the free
+columns as what hides the composition polynomial. That is so for its split and not for its value
+at a query: 2 is what was missing. The count the code asks for did not change.
+
 For a reviewer, in this order: (a) whether 1 is the standard argument it looks like (each column
-a low-degree polynomial with at least as many free values as are shown of it), including the mask
-columns, which are free only outside the deep rows; (b) whether 2 and 3 do what they say: they are
-this prototype's own, the count behind them (`free_columns_cover`) is a dimension count and nothing
-more, and the eight columns serve both; (c) the margin of one row; (d) that the five digest bits
-clamping overwrites and the other half of the digest stay out of the statement
-(`seed::CLAMPED`, `sha2::Outputs`); (e) the randomness (`random_felt` in
-`crates/prover/src/seed.rs`: the system's generator, by rejection); (f) the binding, which is
-transcript-only. Not looked at: side channels of the prover, and whether Stwo's lifted commitment
-itself leaks anything beyond the above.
+a low-degree polynomial with at least as many free values as are opened of it), including the
+mask columns, which are free only outside the deep rows; (b) whether 2 holds, and the count for
+the queries it does not reach; (c) whether 3 and 4 do what they say: they are this prototype's
+own, the count behind them (`free_columns_cover`) is a dimension count and nothing more, and the
+eight columns serve both; (d) the margin of one row; (e) that the five digest bits clamping
+overwrites and the other half of the digest stay out of the statement (`seed::CLAMPED`,
+`sha2::Outputs`); (f) the randomness (`random_felt` in `crates/prover/src/seed.rs`: the system's
+generator, by rejection); (g) the binding, which is transcript-only. Not looked at: side channels
+of the prover, and whether Stwo's lifted commitment itself leaks anything beyond the above.
 
 ## Measured
 
